@@ -39,23 +39,7 @@ CREATE TABLE IF NOT EXISTS scan_log (
     target TEXT, command TEXT, findings_count INTEGER,
     scanned_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE IF NOT EXISTS web_loot (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    target TEXT NOT NULL,
-    scheme TEXT,
-    host TEXT,
-    status_code INTEGER,
-    server TEXT,
-    powered_by TEXT,
-    headers_json TEXT,
-    exposed_files_json TEXT,
-    forms_count INTEGER,
-    inputs_count INTEGER,
-    findings_count INTEGER,
-    scanned_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
 """
-
 
 class LootDB:
     def __init__(self, path=None):
@@ -114,8 +98,7 @@ class LootDB:
             try:
                 cur.execute("""
                     INSERT INTO secrets
-                        (target_id, repo, file_path, secret_type,
-                         match_snippet, url)
+                        (target_id, repo, file_path, secret_type, match_snippet, url)
                     VALUES (?,?,?,?,?,?)
                 """, (target_id, f["repo"], f["file"], f["type"],
                       f["match"], f["url"]))
@@ -124,37 +107,6 @@ class LootDB:
                 pass
         self.conn.commit()
         return added
-
-    def save_emails(self, target_id, emails, source="commits"):
-        cur, added = self.conn.cursor(), 0
-        for e in emails:
-            try:
-                cur.execute(
-                    "INSERT INTO emails (target_id, email, source) VALUES (?,?,?)",
-                    (target_id, e, source),
-                )
-                added += 1
-            except sqlite3.IntegrityError:
-                pass
-        self.conn.commit()
-        return added
-
-    def save_web_scan(self, target, scheme, host, status_code,
-                      server, powered_by, headers, exposed,
-                      forms_count, inputs_count, findings_count):
-        import json
-        self.conn.execute("""
-            INSERT INTO web_loot
-                (target, scheme, host, status_code, server, powered_by,
-                 headers_json, exposed_files_json, forms_count, inputs_count,
-                 findings_count)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)
-        """, (
-            target, scheme, host, status_code, server, powered_by,
-            json.dumps(headers), json.dumps(exposed),
-            forms_count, inputs_count, findings_count,
-        ))
-        self.conn.commit()
 
     def log_scan(self, target, command, count):
         self.conn.execute(
@@ -172,8 +124,6 @@ class LootDB:
             "targets": c.execute("SELECT COUNT(*) FROM targets").fetchone()[0],
             "repos": c.execute("SELECT COUNT(*) FROM repos").fetchone()[0],
             "secrets": c.execute("SELECT COUNT(*) FROM secrets").fetchone()[0],
-            "emails": c.execute("SELECT COUNT(*) FROM emails").fetchone()[0],
-            "web_loot": c.execute("SELECT COUNT(*) FROM web_loot").fetchone()[0],
             "scans": c.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0],
         }
 
